@@ -10,7 +10,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''
-A client-side quality of life mod ported from GT New Horizons, made by ${mod_authors}. Not affiliated with the GTNH team.
+Use or activate items directly from your inventory without moving them to the hotbar. Ported from GT New Horizons, made by ${mod_authors}. Not affiliated with the GTNH team.
 '''
 
 [[dependencies.${mod_id}]]
@@ -31,10 +31,14 @@ A client-side quality of life mod ported from GT New Horizons, made by ${mod_aut
     ordering="NONE"
     side="BOTH"
 
-# NEI Rewrite is optional: the mod adds to it when it is installed and runs without it.
+# NEI Rewrite is optional.
 [[dependencies.${mod_id}]]
     modId="notenoughitems"
     type="optional"
     versionRange="[0,)"
     ordering="AFTER"
     side="CLIENT"
+
+# Accessor mixin for hovered slot lookup (client only).
+[[mixins]]
+config="nohotbarneeded.mixins.json"

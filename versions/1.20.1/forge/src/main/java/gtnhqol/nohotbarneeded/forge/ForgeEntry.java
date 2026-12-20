@@ -1,40 +1,33 @@
 package gtnhqol.nohotbarneeded.forge;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.nohotbarneeded.NoHotbarNeeded;
-import net.minecraft.client.KeyMapping;
+import gtnhqol.nohotbarneeded.NoHotbarNeededConfig;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.client.settings.KeyConflictContext;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.IExtensionPoint;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLPaths;
 
-/** The Forge 1.20.1 entry point. Client-only: on a dedicated server it does nothing. */
+/**
+ * Forge 1.20.1 entrypoint on both sides: loads config, registers optional networking, and delegates client setup to
+ * {@link ForgeClient} so a dedicated server never loads client classes.
+ */
 @Mod(NoHotbarNeeded.MODID)
 public final class ForgeEntry {
 
     public ForgeEntry() {
-        if (FMLEnvironment.dist != Dist.CLIENT) return;
-        Client.init(FMLJavaModLoadingContext.get().getModEventBus());
-    }
+        ModLoadingContext.get().registerExtensionPoint(IExtensionPoint.DisplayTest.class,
+                () -> new IExtensionPoint.DisplayTest(() -> IExtensionPoint.DisplayTest.IGNORESERVERONLY,
+                        (remote, isServer) -> true));
 
-    /** Kept in its own class so a server never loads the client classes it names. */
-    private static final class Client {
-        static void init(IEventBus modBus) {
-            NoHotbarNeeded.hello = new KeyMapping(NoHotbarNeeded.KEY_HELLO, KeyConflictContext.IN_GAME,
-                    InputConstants.Type.KEYSYM, InputConstants.KEY_H, NoHotbarNeeded.CATEGORY);
-            modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(NoHotbarNeeded.hello));
-            modBus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() ->
-                    NoHotbarNeeded.onClientStarted(ModList.get().isLoaded("notenoughitems"))));
-            MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
-                if (e.phase == TickEvent.Phase.END) NoHotbarNeeded.onClientTick();
-            });
+        NoHotbarNeeded.configDir = FMLPaths.CONFIGDIR.get();
+        NoHotbarNeededConfig.load(NoHotbarNeeded.configDir);
+        ForgeNet.register();
+
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            ForgeClient.init(FMLJavaModLoadingContext.get().getModEventBus());
         }
     }
 }

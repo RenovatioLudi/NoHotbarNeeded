@@ -1,46 +1,71 @@
 package gtnhqol.nohotbarneeded;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.client.KeyMapping;
+import java.nio.file.Path;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+//#if >=1.21.1
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+//#endif
+//#if >=26.1.2
+import net.minecraft.resources.Identifier;
+//#else
+import net.minecraft.resources.ResourceLocation;
+//#endif
 import org.slf4j.Logger;
 
 /**
- * The shared part of the mod: plain Minecraft code, compiled into every loader's jar. The loader modules
- * (fabric/, neoforge/, and forge/ for 1.20.1) create the key, register it, and call the two hooks below.
- *
- * Replace this placeholder with the real feature. Keep loader calls out of common/: when the shared code needs
- * something from the loader, add a small hook here and fill it in from each loader module.
+ * Shared state and loader hooks for NoHotbarNeeded. Each loader module sets {@link #configDir}, {@link #toServer},
+ * and {@link #serverHasChannel} during mod initialization.
  */
 public final class NoHotbarNeeded {
 
     public static final String MODID = "nohotbarneeded";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    /** The translation key of the example key (see assets/nohotbarneeded/lang/en_us.json). */
-    public static final String KEY_HELLO = "key." + MODID + ".hello";
-    //#if <=1.21.1
-    /** The controls screen section: a translation key before 26.1, a KeyMapping.Category made by the loader after. */
-    public static final String CATEGORY = "key.categories." + MODID;
+    /** Translation key for the inventory activation keybind. */
+    public static final String KEY_ACTIVATE = "key." + MODID + ".activate";
+
+    /** Config directory populated by each loader on startup. */
+    public static Path configDir;
+
+    //#if >=1.21.1
+    /** Sends a payload to the server; filled in by the client loader module. */
+    public static Consumer<CustomPacketPayload> toServer = p -> {};
+    //#else
+    /** Sends a packet object from {@link Packets} to the server; filled in by the client loader module. */
+    public static Consumer<Object> toServer = p -> {};
     //#endif
 
-    /** Set by the loader module before key registration. */
-    public static KeyMapping hello;
+    /** True when the connected server has NoHotbarNeeded's channel. Filled in by the client loader module. */
+    public static BooleanSupplier serverHasChannel = () -> false;
 
     private NoHotbarNeeded() {
     }
 
-    /** Called once when the client has started. {@code neiLoaded}: whether NEI Rewrite (mod id notenoughitems) is installed. */
-    public static void onClientStarted(boolean neiLoaded) {
-        // NeiCompat is only touched when NEI is there, so its classes are never loaded without it
-        String nei = neiLoaded ? NeiCompat.describe() : "NEI Rewrite not installed";
-        LOGGER.info("{} started ({})", MODID, nei);
+    //#if >=1.21.1
+    /** Sends a payload to the server if the remote side supports the channel. */
+    public static void sendToServer(CustomPacketPayload payload) {
+        if (serverHasChannel.getAsBoolean()) toServer.accept(payload);
     }
+    //#else
+    /** Sends a packet to the server if the remote side supports the channel. */
+    public static void sendToServer(Object packet) {
+        if (serverHasChannel.getAsBoolean()) toServer.accept(packet);
+    }
+    //#endif
 
-    /** Called at the end of every client tick. */
-    public static void onClientTick() {
-        if (hello == null) return;
-        while (hello.consumeClick()) {
-            LOGGER.info("{}: hello key pressed", MODID);
-        }
+    //#if >=26.1.2
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MODID, path);
     }
+    //#elif >=1.21.1
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MODID, path);
+    }
+    //#else
+    public static ResourceLocation id(String path) {
+        return new ResourceLocation(MODID, path);
+    }
+    //#endif
 }

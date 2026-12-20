@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# tools/build.sh <mc>|all : generate each version's tree from src/ + versions/ (tools/sync.py), build it with Gradle,
-# and print one line per version: "BUILD <mc>: OK" or "BUILD <mc>: FAILED" followed by the compiler errors.
+# tools/build.sh <mc>|all [--driver] : generate each version's tree from src/ + versions/ (tools/sync.py), build it
+# with Gradle, and print one line per version: "BUILD <mc>: OK" or "BUILD <mc>: FAILED" followed by compiler errors.
+# --driver (after the version) also builds the smoke test driver jars under Versions/<mc>/<loader>/build/libs.
 # "all" builds every version in versions.txt in parallel. Logs go to /tmp/<modid>-build/<mc>.log.
 #
 # On success the dev jars are copied to dist/dev/<modid>-DEV-<mc>-<loader>.jar (override the folder with QOL_DEV_DIR).
 # Those are the jars to drop into a test instance; the release jars stay in Versions/<mc>/<loader>/build/libs.
-#
-# The optional NEI dependency is read from ../NEI port/dist/dev by default; set NEI_DEV_DIR (or -Pnei_dev_dir) to
-# point somewhere else. Gradle runs --offline: run one build without it first on a fresh machine.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 MODID=$(sed -n 's/^mod_id *= *//p' "$ROOT/src/gradle.properties" | tr -d '[:space:]')
@@ -18,10 +16,21 @@ mkdir -p "$LOGS" "$DEV"
 
 dir_of() { awk -v v="$1" '$1==v {print $2}' "$VERSIONS_FILE"; }
 all_versions() { awk '!/^#/ && NF {print $1}' "$VERSIONS_FILE"; }
-tasks_of() { if [ "$1" = 1.20.1 ]; then echo ":forge:build :fabric:build"; else echo ":neoforge:build :fabric:build"; fi; }
+tasks_of() {
+  if [ "$1" = 1.20.1 ]; then echo ":forge:build :fabric:build"; else echo ":neoforge:build :fabric:build"; fi
+  if [ "${DRIVER:-0}" = 1 ]; then
+    case "$1" in
+      1.20.1) echo ":forge:reobfSmoketestJar :fabric:remapSmoketestJar" ;;
+      1.21.1) echo ":neoforge:smoketestJar :fabric:remapSmoketestJar" ;;
+      *) echo ":neoforge:smoketestJar :fabric:smoketestJar" ;;
+    esac
+  fi
+}
 loaders_of() { if [ "$1" = 1.20.1 ]; then echo "forge fabric"; else echo "neoforge fabric"; fi; }
 
-if [ $# -ne 1 ]; then echo "usage: tools/build.sh <mc>|all" >&2; exit 2; fi
+DRIVER=0
+if [ $# -eq 2 ] && [ "$2" = --driver ]; then DRIVER=1; set -- "$1"; fi
+if [ $# -ne 1 ]; then echo "usage: tools/build.sh <mc>|all [--driver]" >&2; exit 2; fi
 if [ "$1" = all ]; then TREES=$(all_versions); else
   [ -n "$(dir_of "$1")" ] || { echo "unknown version $1 (see versions.txt)" >&2; exit 2; }
   TREES=$1

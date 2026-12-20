@@ -51,16 +51,43 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
-    // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled; the mod checks FabricLoader before using it.
-    modCompileOnly neiDevJar('fabric')
     //#else
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
-    // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled; the mod checks FabricLoader before using it.
-    compileOnly neiDevJar('fabric')
     //#endif
 }
+
+// Test driver (src/smoketest): its own jar for Prism smoke tests, never part of the published mod jar.
+sourceSets {
+    smoketest {
+        java.srcDir '../common/src/smoketest/java'
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+//#if <=1.21.1
+def smoketestJar = tasks.register('smoketestJar', Jar) {
+    from sourceSets.smoketest.output
+    archiveBaseName = "nohotbarneeded-smoketest-fabric-${minecraft_version}"
+    archiveVersion = mod_version
+    archiveClassifier = 'dev'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+tasks.register('remapSmoketestJar', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn smoketestJar
+    inputFile = smoketestJar.flatMap { it.archiveFile }
+    archiveBaseName = "nohotbarneeded-smoketest-fabric-${minecraft_version}"
+    archiveVersion = mod_version
+    archiveClassifier = ''
+}
+//#else
+tasks.register('smoketestJar', Jar) {
+    from sourceSets.smoketest.output
+    archiveBaseName = "nohotbarneeded-smoketest-fabric-${minecraft_version}"
+    archiveVersion = mod_version
+}
+//#endif
 
 processResources {
     var props = [

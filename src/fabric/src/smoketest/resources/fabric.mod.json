@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "nohotbarneeded_smoketest",
+  "version": "0",
+  "name": "NoHotbarNeeded smoke test driver (dev only)",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["gtnhqol.nohotbarneeded.smoketest.NoHotbarNeededSmokeFabric"]
+  },
+  "depends": {
+    "nohotbarneeded": "*",
+    "fabric-api": "*"
+  }
+}

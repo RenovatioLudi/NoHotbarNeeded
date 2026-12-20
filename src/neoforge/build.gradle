@@ -19,6 +19,19 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 //#endif
 
+// Test driver (src/smoketest): its own jar for Prism smoke tests, never part of the published mod jar.
+sourceSets {
+    smoketest {
+        java.srcDir '../common/src/smoketest/java'
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+    }
+}
+tasks.register('smoketestJar', Jar) {
+    from sourceSets.smoketest.output
+    archiveBaseName = "nohotbarneeded-smoketest-neoforge-${minecraft_version}"
+    archiveVersion = mod_version
+}
+
 neoForge {
     version = project.neo_version
 
@@ -43,14 +56,8 @@ neoForge {
     }
 }
 
-// 'localRuntime': on the dev client's classpath, but not a dependency of the published mod.
 configurations {
     runtimeClasspath.extendsFrom localRuntime
-}
-
-dependencies {
-    // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled; the mod checks ModList before using it.
-    compileOnly neiDevJar('neoforge')
 }
 
 // Fills ${...} in src/main/templates (META-INF/neoforge.mods.toml) from gradle.properties.

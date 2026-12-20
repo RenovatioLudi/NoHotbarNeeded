@@ -1,5 +1,3 @@
 {
-  "key.categories.nohotbarneeded": "NoHotbarNeeded",
-  "key.category.nohotbarneeded.main": "NoHotbarNeeded",
-  "key.nohotbarneeded.hello": "Say hello"
+  "key.nohotbarneeded.activate": "Activate item in inventory"
 }
