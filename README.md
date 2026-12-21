@@ -30,6 +30,6 @@ void activateFromInventory(ServerPlayer player, int slotIdx);
 - Continuous-use items (food, potions, bows) cancel `startUsingItem` rather than allowing instant consumption.
 
 ## Building
-`tools/build.sh all` builds every version and places dev jars in `dist/dev/`. Add `--driver` to also build the smoke test drivers.
+`tools/build.sh all` builds every version and places dev jars in `dist/dev/`.
 
-License: LGPL-3.0-or-later.
+License: MIT.
