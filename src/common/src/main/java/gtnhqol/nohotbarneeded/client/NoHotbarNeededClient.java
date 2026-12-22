@@ -17,11 +17,14 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 //#if >=26.1.2
 import net.minecraft.client.input.KeyEvent;
 //#endif
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -74,8 +77,40 @@ public final class NoHotbarNeededClient {
         ItemStack stack = slot.getItem();
         if (!isActivatable(stack)) return false;
 
+        if (opensOnClient(stack.getItem())) {
+            openOnClient(player, screen, slotIdx);
+            return true;
+        }
         NoHotbarNeeded.sendToServer(new Packets.ActivateItem(slotIdx));
         return true;
+    }
+
+    private static boolean opensOnClient(Item item) {
+        return !(item instanceof ActivatableFromInventoryServerSide) && NoHotbarNeededApi.get(item) == null
+                && NoHotbarNeededConfig.isClientOpened(item);
+    }
+
+    /** Runs a screen-only item's use on the client, with the item in hand for the length of the call. */
+    private static void openOnClient(LocalPlayer player, Screen screen, int slotIdx) {
+        // a chest or machine stays open on the server unless it is closed first
+        if (!(screen instanceof InventoryScreen)) player.closeContainer();
+        Inventory inventory = player.getInventory();
+        //#if >=26.1.2
+        int selected = inventory.getSelectedSlot();
+        //#else
+        int selected = inventory.selected;
+        //#endif
+        ItemStack stack = inventory.getItem(slotIdx);
+        ItemStack held = inventory.getItem(selected);
+        inventory.setItem(selected, stack);
+        inventory.setItem(slotIdx, held);
+        try {
+            stack.use(player.level(), player, InteractionHand.MAIN_HAND);
+        } finally {
+            // nothing was sent: the server never saw the swap
+            inventory.setItem(selected, held);
+            inventory.setItem(slotIdx, stack);
+        }
     }
 
     /** True when the stack is eligible for inventory activation under current API registrations and config. */
