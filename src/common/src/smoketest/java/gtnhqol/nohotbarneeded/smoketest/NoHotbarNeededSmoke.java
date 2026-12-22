@@ -215,6 +215,22 @@ public final class NoHotbarNeededSmoke {
                 waitTicks = 100;
                 report("kicked the player");
             }
+            case "die" -> {
+                // dies on the server and reads the two slots at once: after 20 ticks the body is removed, which closes
+                // the menu and would put the stacks back on its own
+                var server = mc.getSingleplayerServer();
+                var id = mc.player.getUUID();
+                int first = Integer.parseInt(a[1]);
+                int second = Integer.parseInt(a[2]);
+                server.execute(() -> {
+                    var p = server.getPlayerList().getPlayer(id);
+                    p.setHealth(0);
+                    p.die(p.damageSources().genericKill());
+                    atDeath = itemId(p.getInventory().getItem(first)) + "," + itemId(p.getInventory().getItem(second));
+                });
+                waitTicks = 40;
+                report("died with slots " + first + " and " + second + " watched");
+            }
             case "respawn" -> {
                 mc.player.respawn();
                 waitTicks = 40;
@@ -275,6 +291,8 @@ public final class NoHotbarNeededSmoke {
         }
         throw new NoSuchFieldException(type.getSimpleName() + " in " + owner.getClass());
     }
+
+    private volatile String atDeath = "";
 
     private void hoverPlayerSlot(Minecraft mc, int invSlotIdx) throws ReflectiveOperationException {
         Screen s = screen(mc);
@@ -375,6 +393,7 @@ public final class NoHotbarNeededSmoke {
             case "headitem" -> itemId(mc.player.getItemBySlot(EquipmentSlot.HEAD));
             case "gclicked" -> String.valueOf(NoHotbarNeededClient.activateKey.consumeClick());
             case "usingitem" -> String.valueOf(mc.player.isUsingItem());
+            case "atdeath" -> atDeath;
             case "hungry" -> String.valueOf(mc.player.getFoodData().needsFood());
             case "apicalls" -> String.valueOf(apiCallbackCalls.get());
             case "apislot" -> String.valueOf(apiCallbackLastSlot.get());
