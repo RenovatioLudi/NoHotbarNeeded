@@ -12,7 +12,8 @@
     "client": ["gtnhqol.nohotbarneeded.fabric.FabricClient"]
   },
   "mixins": [
-    { "config": "nohotbarneeded.mixins.json", "environment": "client" }
+    "nohotbarneeded.mixins.json",
+    { "config": "nohotbarneeded.fabric.mixins.json", "environment": "client" }
   ],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",

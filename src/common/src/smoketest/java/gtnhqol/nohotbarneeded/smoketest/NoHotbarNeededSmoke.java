@@ -1,9 +1,11 @@
 package gtnhqol.nohotbarneeded.smoketest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import gtnhqol.nohotbarneeded.NoHotbarNeeded;
 import gtnhqol.nohotbarneeded.NoHotbarNeededConfig;
+import gtnhqol.nohotbarneeded.NoHotbarNeededServer;
 import gtnhqol.nohotbarneeded.api.NoHotbarNeededApi;
 import gtnhqol.nohotbarneeded.client.NoHotbarNeededClient;
 import java.io.IOException;
@@ -21,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -28,8 +31,11 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -179,6 +185,24 @@ public final class NoHotbarNeededSmoke {
             case "hoverslot" -> hoverPlayerSlot(mc, Integer.parseInt(a[1]));
             case "hovercontainer" -> hoverContainerSlot(mc, Integer.parseInt(a[1]));
             case "hovermenu" -> hoverMenuSlot(mc, Integer.parseInt(a[1]));
+            case "menuuse" -> {
+                int slot = Integer.parseInt(a[1]);
+                var server = mc.getSingleplayerServer();
+                var id = mc.player.getUUID();
+                server.execute(() -> {
+                    var p = server.getPlayerList().getPlayer(id);
+                    NoHotbarNeededServer.useFromSlot(p, slot, held -> p.openMenu(new SimpleMenuProvider(
+                            (menuId, inv, player) -> ChestMenu.threeRows(menuId, inv), Component.literal("nhn test"))));
+                });
+                waitTicks = 15;
+                report("item menu opened from slot " + slot);
+            }
+            case "resetkeys" -> {
+                KeyMapping.resetMapping();
+                KeyMapping.click(InputConstants.getKey(NoHotbarNeededClient.activateKey.saveString()));
+                waitTicks = 2;
+                report("rebuilt the key table and clicked G with no screen open");
+            }
             case "key" -> {
                 if (lastX >= 0) moveMouse(mc, lastX, lastY);
                 SmokeVersion.pressKey(mc, SmokeVersion.keyCode(a[1]));
@@ -315,6 +339,7 @@ public final class NoHotbarNeededSmoke {
             case "slotitem" -> itemId(mc.player.getInventory().getItem(Integer.parseInt(a[2])));
             case "slotcount" -> String.valueOf(mc.player.getInventory().getItem(Integer.parseInt(a[2])).getCount());
             case "headitem" -> itemId(mc.player.getItemBySlot(EquipmentSlot.HEAD));
+            case "gclicked" -> String.valueOf(NoHotbarNeededClient.activateKey.consumeClick());
             case "usingitem" -> String.valueOf(mc.player.isUsingItem());
             case "apicalls" -> String.valueOf(apiCallbackCalls.get());
             case "apislot" -> String.valueOf(apiCallbackLastSlot.get());

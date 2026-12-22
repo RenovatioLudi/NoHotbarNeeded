@@ -18,7 +18,7 @@ void activateFromInventory(ServerPlayer player, int slotIdx);
 ```
 
 ## Configuration (`config/nohotbarneeded.properties`)
-- `AllowGenericItemUse=true`: allows pressing the key on any usable vanilla or modded item via safe server-side right-click use (temporarily swaps with the selected hotbar slot and restores it in a `finally` block). Set `false` for strict GTNH `ActivatableFromInventoryServerSide`-only mode.
+- `AllowGenericItemUse=true`: allows pressing the key on any usable vanilla or modded item via safe server-side right-click use (swaps the item with the selected hotbar slot, then swaps it back; if the item opens a menu, it stays in your hand until you close the menu). Set `false` for strict GTNH `ActivatableFromInventoryServerSide`-only mode.
 - `ActivationCooldownTicks=0`: optional per-player server tick cooldown (`0` matches GTNH; vanilla item cooldowns always apply).
 - `BlacklistedItems=`: comma-separated item IDs blocked from generic activation.
 

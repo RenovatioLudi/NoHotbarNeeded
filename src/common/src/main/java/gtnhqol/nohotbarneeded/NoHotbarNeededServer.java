@@ -2,11 +2,15 @@ package gtnhqol.nohotbarneeded;
 
 import gtnhqol.nohotbarneeded.api.ActivatableFromInventoryServerSide;
 import gtnhqol.nohotbarneeded.api.NoHotbarNeededApi;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -21,6 +25,12 @@ public final class NoHotbarNeededServer {
 
     private static final Map<ServerPlayer, Long> LAST_ACTIVATION = new WeakHashMap<>();
 
+    /** Items left swapped while the menu the activated item opened is still on screen. */
+    private record Swapped(AbstractContainerMenu menu, int selected, int slot, Item used, ItemStack other) {
+    }
+
+    private static final Map<UUID, Swapped> SWAPPED = new HashMap<>();
+
     private NoHotbarNeededServer() {
     }
 
@@ -28,6 +38,12 @@ public final class NoHotbarNeededServer {
     public static void activate(ServerPlayer player, int slotIdx) {
         if (player == null || !player.isAlive() || player.isSpectator()) return;
         if (slotIdx < MIN_SLOT || slotIdx > MAX_SLOT) return;
+
+        Swapped open = SWAPPED.get(player.getUUID());
+        if (open != null) {
+            if (player.containerMenu == open.menu()) return;
+            SWAPPED.remove(player.getUUID());
+        }
 
         int cooldown = NoHotbarNeededConfig.ACTIVATION_COOLDOWN_TICKS;
         if (cooldown > 0) {
@@ -62,16 +78,22 @@ public final class NoHotbarNeededServer {
         if (!NoHotbarNeededConfig.ALLOW_GENERIC_ITEM_USE) return;
         if (NoHotbarNeededConfig.isBlacklisted(item)) return;
 
-        activateGeneric(player, inventory, slotIdx, stack);
+        useFromSlot(player, slotIdx,
+                held -> player.gameMode.useItem(player, player.level(), held, InteractionHand.MAIN_HAND));
     }
 
-    private static void activateGeneric(ServerPlayer player, Inventory inventory, int slotIdx, ItemStack stack) {
+    /**
+     * Holds the stack at {@code slotIdx} in the selected hotbar slot while {@code use} runs. If {@code use} opened a
+     * menu, the two stacks stay swapped until it closes, because such a menu works on the held item.
+     */
+    public static void useFromSlot(ServerPlayer player, int slotIdx, Consumer<ItemStack> use) {
+        Inventory inventory = player.getInventory();
         int selected = selectedSlot(inventory);
         if (selected < 0 || selected > 8) return;
 
         if (slotIdx == selected) {
             try {
-                player.gameMode.useItem(player, player.level(), stack, InteractionHand.MAIN_HAND);
+                use.accept(inventory.getItem(selected));
             } finally {
                 if (player.isUsingItem()) player.stopUsingItem();
                 syncInventory(player);
@@ -79,19 +101,45 @@ public final class NoHotbarNeededServer {
             return;
         }
 
+        ItemStack stack = inventory.getItem(slotIdx);
+        Item item = stack.getItem();
         ItemStack savedHand = inventory.getItem(selected);
+        AbstractContainerMenu before = player.containerMenu;
         inventory.setItem(selected, stack);
         inventory.setItem(slotIdx, savedHand);
         try {
-            player.gameMode.useItem(player, player.level(), inventory.getItem(selected), InteractionHand.MAIN_HAND);
+            use.accept(stack);
         } finally {
             if (player.isUsingItem()) player.stopUsingItem();
-            ItemStack afterHand = inventory.getItem(selected);
-            ItemStack afterSlot = inventory.getItem(slotIdx);
-            inventory.setItem(selected, afterSlot);
-            inventory.setItem(slotIdx, afterHand);
+            AbstractContainerMenu now = player.containerMenu;
+            if (now != before && now != player.inventoryMenu) {
+                SWAPPED.put(player.getUUID(), new Swapped(now, selected, slotIdx, item, savedHand));
+            } else {
+                swap(inventory, selected, slotIdx);
+            }
             syncInventory(player);
         }
+    }
+
+    /** Puts the stacks back once the item's menu has closed, unless the player or the menu moved them meanwhile. */
+    public static void onMenuClosed(ServerPlayer player) {
+        Swapped open = SWAPPED.remove(player.getUUID());
+        if (open == null) return;
+        Inventory inventory = player.getInventory();
+        ItemStack held = inventory.getItem(open.selected());
+        ItemStack other = inventory.getItem(open.slot());
+        boolean otherSame = other == open.other() || (open.other().isEmpty() && other.isEmpty());
+        if (otherSame && (held.isEmpty() || held.getItem() == open.used())) {
+            swap(inventory, open.selected(), open.slot());
+            syncInventory(player);
+        }
+    }
+
+    private static void swap(Inventory inventory, int first, int second) {
+        ItemStack a = inventory.getItem(first);
+        ItemStack b = inventory.getItem(second);
+        inventory.setItem(first, b);
+        inventory.setItem(second, a);
     }
 
     private static int selectedSlot(Inventory inventory) {
