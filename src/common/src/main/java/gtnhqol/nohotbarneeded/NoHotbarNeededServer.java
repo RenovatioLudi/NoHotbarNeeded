@@ -107,6 +107,8 @@ public final class NoHotbarNeededServer {
         AbstractContainerMenu before = player.containerMenu;
         inventory.setItem(selected, stack);
         inventory.setItem(slotIdx, savedHand);
+        // the client has to see the item in hand before a menu for it arrives, or it cannot build the screen
+        syncInventory(player);
         try {
             use.accept(stack);
         } finally {
