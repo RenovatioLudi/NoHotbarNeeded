@@ -4,6 +4,9 @@
   "package": "gtnhqol.nohotbarneeded.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "MinecraftServerMixin",
+    "PlayerListMixin",
+    "PlayerMixin",
     "ServerPlayerMixin"
   ],
   "client": [

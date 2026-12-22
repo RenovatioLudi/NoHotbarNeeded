@@ -13,6 +13,6 @@ public abstract class ServerPlayerMixin {
 
     @Inject(method = "doCloseContainer", at = @At("TAIL"))
     private void nohotbarneeded$afterClose(CallbackInfo ci) {
-        NoHotbarNeededServer.onMenuClosed((ServerPlayer) (Object) this);
+        NoHotbarNeededServer.restore((ServerPlayer) (Object) this);
     }
 }

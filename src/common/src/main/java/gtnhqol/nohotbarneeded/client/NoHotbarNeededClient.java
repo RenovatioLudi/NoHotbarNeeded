@@ -6,6 +6,10 @@ import gtnhqol.nohotbarneeded.NoHotbarNeededServer;
 import gtnhqol.nohotbarneeded.Packets;
 import gtnhqol.nohotbarneeded.api.ActivatableFromInventoryServerSide;
 import gtnhqol.nohotbarneeded.api.NoHotbarNeededApi;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -13,6 +17,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 //#if >=26.1.2
 import net.minecraft.client.input.KeyEvent;
 //#endif
@@ -87,6 +92,31 @@ public final class NoHotbarNeededClient {
         for (GuiEventListener child : screen.children()) {
             if (child instanceof EditBox box && box.canConsumeInput()) return true;
         }
+        for (Object book : fieldValues(screen, RecipeBookComponent.class)) {
+            // the recipe book's search box is private to the book; a closed book can keep a focused one
+            if (!((RecipeBookComponent) book).isVisible()) continue;
+            for (Object box : fieldValues(book, EditBox.class)) {
+                if (((EditBox) box).canConsumeInput()) return true;
+            }
+        }
         return false;
+    }
+
+    /** Values of the fields of {@code owner} declared with {@code type}; looked up by type, so no mapped names. */
+    private static List<Object> fieldValues(Object owner, Class<?> type) {
+        List<Object> values = new ArrayList<>();
+        for (Class<?> c = owner.getClass(); c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || !type.isAssignableFrom(field.getType())) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(owner);
+                    if (value != null) values.add(value);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    // a field that cannot be read is not treated as a search box
+                }
+            }
+        }
+        return values;
     }
 }

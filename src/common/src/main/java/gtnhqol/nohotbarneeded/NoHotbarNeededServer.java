@@ -42,7 +42,7 @@ public final class NoHotbarNeededServer {
         Swapped open = SWAPPED.get(player.getUUID());
         if (open != null) {
             if (player.containerMenu == open.menu()) return;
-            SWAPPED.remove(player.getUUID());
+            restore(player);
         }
 
         int cooldown = NoHotbarNeededConfig.ACTIVATION_COOLDOWN_TICKS;
@@ -121,8 +121,11 @@ public final class NoHotbarNeededServer {
         }
     }
 
-    /** Puts the stacks back once the item's menu has closed, unless the player or the menu moved them meanwhile. */
-    public static void onMenuClosed(ServerPlayer player) {
+    /**
+     * Puts the stacks back once the item's menu has closed, and before the player's inventory is saved or dropped.
+     * Leaves them alone when the player or the menu moved them meanwhile.
+     */
+    public static void restore(ServerPlayer player) {
         Swapped open = SWAPPED.remove(player.getUUID());
         if (open == null) return;
         Inventory inventory = player.getInventory();

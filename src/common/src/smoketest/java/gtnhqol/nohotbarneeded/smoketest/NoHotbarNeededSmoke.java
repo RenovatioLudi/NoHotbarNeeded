@@ -25,6 +25,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -197,6 +199,27 @@ public final class NoHotbarNeededSmoke {
                 waitTicks = 15;
                 report("item menu opened from slot " + slot);
             }
+            case "recipebook" -> {
+                // toggle: shows or hides the recipe book; search: puts the cursor in its search box
+                RecipeBookComponent book = (RecipeBookComponent) fieldOfType(screen(mc), RecipeBookComponent.class);
+                if (a[1].equals("toggle")) book.toggleVisibility();
+                else ((EditBox) fieldOfType(book, EditBox.class)).setFocused(true);
+                waitTicks = 10;
+                report("recipe book " + a[1] + ", visible=" + book.isVisible());
+            }
+            case "kick" -> {
+                var server = mc.getSingleplayerServer();
+                var id = mc.player.getUUID();
+                server.execute(() -> server.getPlayerList().getPlayer(id).connection
+                        .disconnect(Component.literal("nhn test")));
+                waitTicks = 100;
+                report("kicked the player");
+            }
+            case "respawn" -> {
+                mc.player.respawn();
+                waitTicks = 40;
+                report("respawned");
+            }
             case "resetkeys" -> {
                 KeyMapping.resetMapping();
                 KeyMapping.click(InputConstants.getKey(NoHotbarNeededClient.activateKey.saveString()));
@@ -240,6 +263,17 @@ public final class NoHotbarNeededSmoke {
                 report("ERROR unknown command '" + line + "'");
             }
         }
+    }
+
+    private static Object fieldOfType(Object owner, Class<?> type) throws ReflectiveOperationException {
+        for (Class<?> c = owner.getClass(); c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) || !type.isAssignableFrom(field.getType())) continue;
+                field.setAccessible(true);
+                return field.get(owner);
+            }
+        }
+        throw new NoSuchFieldException(type.getSimpleName() + " in " + owner.getClass());
     }
 
     private void hoverPlayerSlot(Minecraft mc, int invSlotIdx) throws ReflectiveOperationException {
@@ -341,6 +375,7 @@ public final class NoHotbarNeededSmoke {
             case "headitem" -> itemId(mc.player.getItemBySlot(EquipmentSlot.HEAD));
             case "gclicked" -> String.valueOf(NoHotbarNeededClient.activateKey.consumeClick());
             case "usingitem" -> String.valueOf(mc.player.isUsingItem());
+            case "hungry" -> String.valueOf(mc.player.getFoodData().needsFood());
             case "apicalls" -> String.valueOf(apiCallbackCalls.get());
             case "apislot" -> String.valueOf(apiCallbackLastSlot.get());
             case "hoveredslot" -> {
