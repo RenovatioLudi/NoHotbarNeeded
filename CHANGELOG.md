@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.1
+- The jars now include the license file.
+
 ## 0.1.0
 - Items that open a menu from the hand, such as AE2 portable cells, now open from the inventory.
 - Quest and guide books (FTB Quests, AE2, GuideME) open from the inventory too.
